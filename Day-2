@@ -1,0 +1,385 @@
+
+# ============================================================
+# DAY-2: RELOOP AI
+# AI-POWERED RESOURCE REUSE PLATFORM
+# DRIVE READY - AI AGENTS | OPC INITIATIVE
+# ============================================================
+
+# STEP 1: INSTALL REQUIRED LIBRARY
+!pip install groq -q
+
+# STEP 2: IMPORT LIBRARIES
+import os
+import json
+from getpass import getpass
+from groq import Groq
+
+# STEP 3: CONNECT TO GROQ API
+
+api_key = os.environ.get("GROQ_API_KEY")
+
+if not api_key:
+    api_key = getpass("Enter your Groq API Key: ")
+
+client = Groq(api_key=api_key)
+
+MODEL = "llama-3.3-70b-versatile"
+
+
+# ============================================================
+# COMMON AI FUNCTION
+# ============================================================
+
+def ask(question, system_prompt="You are a helpful AI assistant."):
+    """
+    Send a question to the Groq AI model
+    and return the generated response.
+    """
+
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[
+            {
+                "role": "system",
+                "content": system_prompt
+            },
+            {
+                "role": "user",
+                "content": question
+            }
+        ],
+        temperature=0.3
+    )
+
+    return response.choices[0].message.content
+
+
+# ============================================================
+# EXERCISE 1: PROMPT ENGINEERING
+# ============================================================
+
+print("\n======================================")
+print("EXERCISE 1: PROMPT ENGINEERING")
+print("======================================")
+
+RULES = """
+You are ReLoop AI's Resource Assistant.
+
+Your responsibilities:
+1. Help users reuse unused resources.
+2. Suggest donation, resale or exchange.
+3. Never invent available resources.
+4. Give environmentally friendly suggestions.
+5. Be polite and professional.
+
+Only recommend actions based on the information provided.
+"""
+
+question = "I have 10 unused notebooks. What can I do?"
+
+print("\nWITHOUT RULES:")
+print(ask(question))
+
+print("\nWITH RULES:")
+print(ask(question, RULES))
+
+
+# ============================================================
+# EXERCISE 2: FEW-SHOT LEARNING
+# RESOURCE CLASSIFICATION
+# ============================================================
+
+print("\n======================================")
+print("EXERCISE 2: FEW-SHOT LEARNING")
+print("======================================")
+
+classifier_prompt = """
+You are ReLoop AI's Resource Classification Agent.
+
+Classify resources into these categories:
+BOOKS, ELECTRONICS, CLOTHING, FURNITURE, OTHER.
+
+Examples:
+
+Resource: Old engineering textbooks
+Category: BOOKS
+
+Resource: Used laptop
+Category: ELECTRONICS
+
+Resource: Unused cotton shirts
+Category: CLOTHING
+
+Return only the category name.
+"""
+
+resources = [
+    "Old wooden study table",
+    "Working second-hand mobile phone",
+    "Unused school uniforms",
+    "Python programming textbook",
+    "Plastic storage containers"
+]
+
+for resource in resources:
+
+    result = ask(resource, classifier_prompt)
+
+    print("\nResource:", resource)
+    print("Category:", result)
+
+
+# ============================================================
+# EXERCISE 3: JSON OUTPUT
+# RESOURCE INFORMATION EXTRACTION
+# ============================================================
+
+print("\n======================================")
+print("EXERCISE 3: JSON OUTPUT")
+print("======================================")
+
+json_prompt = """
+You are ReLoop AI's Resource Information Extractor.
+
+Extract the following fields:
+name, item, quantity, condition, action.
+
+Action must be one of:
+DONATE, SELL, EXCHANGE, REUSE, UNKNOWN.
+
+Return only valid JSON.
+Use null for missing information.
+Quantity must be a number.
+"""
+
+user_input = """
+My name is Akash.
+I have 5 old engineering books.
+They are in good condition and I want to donate them.
+"""
+
+json_response = ask(user_input, json_prompt)
+
+print("\nAI RESPONSE:")
+print(json_response)
+
+try:
+
+    start = json_response.find("{")
+    end = json_response.rfind("}") + 1
+
+    if start == -1 or end == 0:
+        raise ValueError("JSON object not found")
+
+    resource_data = json.loads(json_response[start:end])
+
+    print("\nEXTRACTED RESOURCE DETAILS:")
+
+    print("Name:", resource_data.get("name"))
+    print("Item:", resource_data.get("item"))
+    print("Quantity:", resource_data.get("quantity"))
+    print("Condition:", resource_data.get("condition"))
+    print("Action:", resource_data.get("action"))
+
+except (json.JSONDecodeError, ValueError) as error:
+
+    print("JSON processing error:", error)
+
+
+# ============================================================
+# EXERCISE 4: CONVERSATION MEMORY
+# ============================================================
+
+print("\n======================================")
+print("EXERCISE 4: CONVERSATION MEMORY")
+print("======================================")
+
+MAX_TURNS = 2
+
+memory = []
+
+memory_system = """
+You are ReLoop AI, a friendly resource reuse assistant.
+Remember user information when it is available
+in the conversation history.
+Answer honestly when information is unavailable.
+"""
+
+
+def memory_chat(message):
+    """
+    Maintain only the latest two user-assistant
+    conversation exchanges.
+    """
+
+    memory.append({
+        "role": "user",
+        "content": message
+    })
+
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[
+            {
+                "role": "system",
+                "content": memory_system
+            }
+        ] + memory,
+        temperature=0.3
+    )
+
+    answer = response.choices[0].message.content
+
+    memory.append({
+        "role": "assistant",
+        "content": answer
+    })
+
+    # Retain only the last two exchanges
+    del memory[:-MAX_TURNS * 2]
+
+    return answer
+
+
+messages = [
+    "My name is Akash.",
+    "I have five old books to donate.",
+    "I also have an unused laptop.",
+    "What is my name?"
+]
+
+for message in messages:
+
+    print("\nUser:", message)
+
+    answer = memory_chat(message)
+
+    print("ReLoop AI:", answer)
+
+
+print("\nREMAINING CONVERSATION MEMORY:")
+
+for entry in memory:
+    print(entry)
+
+
+# ============================================================
+# EXERCISE 5: CUSTOM BUSINESS AI ASSISTANT
+# ============================================================
+
+print("\n======================================")
+print("EXERCISE 5: CUSTOM BUSINESS ASSISTANT")
+print("======================================")
+
+
+# RELOOP AI RESOURCE CATALOGUE
+
+resource_catalogue = {
+
+    "Engineering Books": {
+        "category": "BOOKS",
+        "condition": "GOOD",
+        "action": "DONATE"
+    },
+
+    "Old Laptop": {
+        "category": "ELECTRONICS",
+        "condition": "WORKING",
+        "action": "SELL"
+    },
+
+    "Unused Clothes": {
+        "category": "CLOTHING",
+        "condition": "NEW",
+        "action": "DONATE"
+    },
+
+    "Study Table": {
+        "category": "FURNITURE",
+        "condition": "GOOD",
+        "action": "EXCHANGE"
+    }
+}
+
+
+def show_resources():
+    """
+    Display all resources available
+    in the ReLoop AI sample catalogue.
+    """
+
+    print("\nRELOOP AI RESOURCE CATALOGUE")
+    print("--------------------------------")
+
+    for item, details in resource_catalogue.items():
+
+        print("\nItem:", item)
+        print("Category:", details["category"])
+        print("Condition:", details["condition"])
+        print("Suggested Action:", details["action"])
+
+
+# CUSTOM SYSTEM PROMPT
+
+RELOOP_SYSTEM = """
+You are ReLoop AI, an intelligent resource reuse assistant.
+
+Your mission is to reduce waste by connecting unused
+resources with people who need them.
+
+Your responsibilities:
+
+1. Identify unused resources.
+2. Suggest donation, resale or exchange.
+3. Recommend responsible reuse.
+4. Ask for missing resource details.
+5. Never invent products or available resources.
+6. Provide useful and environmentally friendly suggestions.
+7. Be polite and professional.
+
+Help users make sustainable decisions.
+"""
+
+
+# DISPLAY CATALOGUE
+
+show_resources()
+
+
+# INTERACTIVE AI CHATBOT
+
+print("\n======================================")
+print("WELCOME TO RELOOP AI")
+print("======================================")
+
+print("Ask questions about unused resources.")
+print("Type 'exit' to stop the assistant.")
+
+
+while True:
+
+    user_question = input("\nUser: ")
+
+    if user_question.lower() in ["exit", "quit", "stop"]:
+
+        print("\nReLoop AI: Thank you for choosing sustainable reuse!")
+        break
+
+    if not user_question.strip():
+
+        print("Please enter a valid question.")
+        continue
+
+    answer = ask(user_question, RELOOP_SYSTEM)
+
+    print("\nReLoop AI:", answer)
+
+
+# ============================================================
+# DAY-2 COMPLETED
+# ============================================================
+
+print("\n======================================")
+print("DAY-2 TASK COMPLETED SUCCESSFULLY")
+print("PROJECT: RELOOP AI")
+print("======================================")
